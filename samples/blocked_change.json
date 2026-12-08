@@ -1,0 +1,11 @@
+{
+  "change_id": "CHG-2001",
+  "title": "Delete legacy billing endpoint",
+  "environment": "prod",
+  "change_type": "normal",
+  "api_method": "DELETE",
+  "api_endpoint": "/v1/billing/legacy",
+  "affected_services": ["billing-api"],
+  "approvals_count": 0,
+  "has_rollback_plan": false
+}

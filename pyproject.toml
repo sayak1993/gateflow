@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gateflow-itsm"
+version = "0.1.0"
+description = "Deterministic and LLM-assisted policy guardrail engine for ITSM and API change governance"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Sayak De" }
+]
+dependencies = [
+  "pydantic>=2.7.0",
+  "PyYAML>=6.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+gateflow = "gateflow.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,29 @@
+policy_version: "0.1.0"
+policy_name: "enterprise-itsm-api-baseline"
+
+rules:
+  - id: "CHG-001-ROLLBACK-REQUIRED"
+    description: "Production changes must include a tested rollback plan."
+    severity: "BLOCK"
+    environments: ["prod", "production"]
+    require_rollback_plan: true
+
+  - id: "CHG-002-CHANGE-FREEZE"
+    description: "Block non-emergency normal/standard changes during active freeze windows."
+    severity: "BLOCK"
+    environments: ["prod", "production"]
+    blocked_change_types: ["normal", "standard"]
+    freeze_active: true
+
+  - id: "CHG-003-DESTRUCTIVE-API-APPROVAL"
+    description: "Mutating production API changes require minimum approval count."
+    severity: "BLOCK"
+    environments: ["prod", "production"]
+    api_methods: ["DELETE", "PUT", "PATCH"]
+    min_approvals: 1
+
+  - id: "CHG-004-MULTI-SERVICE-ADVISORY"
+    description: "Flag changes touching multiple services for risk and blast-radius review."
+    severity: "ADVISORY"
+    min_affected_services: 2
+    llm_advisory_enabled: true

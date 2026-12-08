@@ -1,0 +1,11 @@
+{
+  "change_id": "CHG-2002",
+  "title": "Update token TTL across gateway and identity service",
+  "environment": "prod",
+  "change_type": "normal",
+  "api_method": "POST",
+  "api_endpoint": "/v1/auth/ttl",
+  "affected_services": ["api-gateway", "identity-service"],
+  "approvals_count": 2,
+  "has_rollback_plan": true
+}
