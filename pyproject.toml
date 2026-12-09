@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gateflow-itsm"
+name = "gateflow"
 version = "0.1.0"
-description = "Deterministic and LLM-assisted policy guardrail engine for ITSM and API change governance"
+description = "Deterministic-first governance engine for detecting intent-to-implementation drift in CI/CD and API releases"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

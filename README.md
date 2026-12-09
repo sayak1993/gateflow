@@ -1,24 +1,83 @@
-# gateflow-itsm
+# gateflow
 
-Deterministic and LLM-assisted policy guardrail engine for enterprise ITSM and API change governance.
+Deterministic-first release and API governance engine that detects **intent-to-implementation drift** across CI/CD pipelines, pull requests, and engineering specifications.
+
+`gateflow` reconciles what teams *declare* (PR descriptions, risk attestations, and planned Jira, Confluence, or release-note artifacts) against what actually *changed* (`git diff`, OpenAPI schemas, auth/IAM paths, and impacted services) before code merges or deploys.
 
 ## Key Capabilities
 
-1. **Deterministic Policy Evaluation (`src/gateflow/engine.py`):** Evaluates hard compliance rules (`BLOCK`) such as rollback plan requirements, freeze windows, and minimum approvals before any advisory step runs. Hard blocks cannot be overridden by advisory logic or an LLM.
-2. **Cross-Artifact Drift Detection (`src/gateflow/drift.py`):** Flags contradictions between claimed change risk/intent and technical or API change signals (`has_breaking_change`, `removed_fields`, `auth_scope_changed`).
-3. **Bounded Advisory Layer (`LLMAdvisor` / `src/gateflow/advisor.py`):** Produces review summaries for `ADVISORY` (`REVIEW_REQUIRED`) cases without bypassing deterministic blocks.
+1. **Deterministic Policy Evaluation (`src/gateflow/engine.py`):** Evaluates hard compliance rules (`BLOCK`)—such as rollback plan readiness, change-freeze windows, and minimum approval quorums—before any advisory step runs. Deterministic blocks exit with code `1` and cannot be overridden by advisory logic or an LLM.
+2. **Cross-Artifact Drift Detection (`src/gateflow/drift.py`):** Identifies contradictions (`DRIFT-001` through `DRIFT-004`) between declared change intent (`claimed_low_risk`, `api_version_bumped`, `consumer_impact_assessed`) and observed code reality (`has_breaking_change`, `removed_fields`, `auth_scope_changed`, mutating endpoint exposure).
+3. **Bounded Advisory Layer (`LLMAdvisor` / `src/gateflow/advisor.py`):** Generates structured, plain-English review briefings exclusively for non-blocking `REVIEW_REQUIRED` (`ADVISORY`) outcomes so authors and reviewers can resolve ambiguities quickly without risking hallucinated approvals.
 
-## PowerShell Setup & Usage
-powershell
+## Architecture Overview
+
+```text
+  Declared Intent                        Observed Reality
+  (PR Metadata, Jira,                    (git diff, OpenAPI,
+   Confluence, Release Notes)             Auth/IAM Paths, Services)
+             │                                      │
+             └──────────────┬───────────────────────┘
+                            ▼
+             ┌──────────────────────────────┐
+             │  Signal & Payload Builder    │
+             │  (build_change_json.py)      │
+             └──────────────┬───────────────┘
+                            ▼
+             ┌──────────────────────────────┐
+             │  Deterministic Rule & Drift  │
+             │  Engine (engine.py/drift.py) │
+             └──────────────┬───────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            ▼               ▼               ▼
+       [APPROVED]   [REVIEW_REQUIRED]   [BLOCKED]
+        (Exit 0)        (Exit 0)         (Exit 1)
+                            │
+                            ▼
+             ┌──────────────────────────────┐
+             │  Bounded LLM Advisory Layer  │
+             │  (advisor.py — Non-Blocking) │
+             └──────────────────────────────┘
+```
+
+## Quickstart (PowerShell)
+
+```powershell
 python -m venv .venv
-..venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 pytest -v
 gateflow --policy policies\default_itsm_policy.yaml --input samples\change.json
+```
+
+## CLI & Pipeline Usage
+
+Generate a structured change payload from a Git commit range and evaluate it against a YAML policy:
+
+```powershell
+python scripts\build_change_json.py --base origin/main --head HEAD --output change.json
+gateflow --policy policies\default_itsm_policy.yaml --input change.json
+```
+
+### Exit Codes & Verdicts
+
+| Verdict | Exit Code | Pipeline Behavior |
+| :--- | :---: | :--- |
+| `APPROVED` | `0` | All policy rules and drift invariants pass; merge or deployment proceeds. |
+| `REVIEW_REQUIRED` | `0` | Non-blocking advisory flags triggered; `LLMAdvisor` attaches a structured review summary. |
+| `BLOCKED` | `1` | Hard policy or risk-claim drift violation detected; halts PR merge or deployment. |
+
+## Roadmap
+
+- **v0.1.0 (Current):** Git diff signal extraction, metadata reconciliation, YAML policy engine, drift taxonomy (`DRIFT-001`–`DRIFT-004`), and bounded LLM advisory summaries.
+- **v0.2.0:** Pluggable intent connectors for **Jira** issues/acceptance criteria and **Release Notes / PR markdown** parsing with union-based multi-service impact merging.
+- **v0.3.0:** **Confluence** Architecture Decision Record (ADR) and design-spec reconciliation against OpenAPI and code diffs.
+
 ## Author & Attribution
 
-- **Author:** Sayak De — Senior Business & Systems Analyst (`Randstad Digital LLC`), focused on AI governance, LLM guardrails, REST API/systems architecture, and workflow automation.
+- **Author:** Sayak De — Senior Business & Systems Analyst (`Randstad Digital LLC`), focused on AI governance, LLM guardrails, REST API/systems architecture, and release automation.
 - **ORCID:** https://orcid.org/0009-0001-5390-4375
 - **OpenReview:** `~Sayak_De1`
 - **LinkedIn:** https://www.linkedin.com/in/sayak-de/
@@ -27,7 +86,6 @@ gateflow --policy policies\default_itsm_policy.yaml --input samples\change.json
 
 MIT
 
-# Flowchart
 
 ## Flowchart
 
