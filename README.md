@@ -28,20 +28,20 @@ gateflow --policy policies\default_itsm_policy.yaml --input samples\change.json
 MIT
 
 # Flowchart
+
+## Flowchart
+
+```mermaid
 flowchart TD
-    %% ==========================================
     %% 1. DATA SOURCES
-    %% ==========================================
     subgraph SOURCES["1. Input Data Sources"]
-        GIT["Git Diff (git diff --name-only / -U0)<br/>• Changed file paths -> affected_services<br/>• Removed schema fields / DROP COLUMN -> removed_fields<br/>• Auth/IAM/RBAC path edits -> auth_scope_changed"]
-        OAS["OpenAPI Spec (openapi.yaml)<br/>• Mutating endpoints (POST/PUT/PATCH)<br/>• Missing mandatory headers (e.g., Idempotency-Key)"]
-        ITSM["ITSM / PR / Kompass Metadata & Env Vars<br/>• change_id, title, environment, change_type<br/>• approvals_count, has_rollback_plan<br/>• claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
-        POL["Governance Policy YAML<br/>(policies/default_itsm_policy.yaml)<br/>• Rollback, change freeze, destructive API,<br/>  and multi-service rules"]
+        GIT["Git Diff (git diff --name-only / -U0)<br/>- Changed file paths -> affected_services<br/>- Removed schema fields / DROP COLUMN -> removed_fields<br/>- Auth/IAM/RBAC path edits -> auth_scope_changed"]
+        OAS["OpenAPI Spec (openapi.yaml)<br/>- Mutating endpoints (POST/PUT/PATCH)<br/>- Missing mandatory headers (e.g., Idempotency-Key)"]
+        ITSM["ITSM / PR / Kompass Metadata & Env Vars<br/>- change_id, title, environment, change_type<br/>- approvals_count, has_rollback_plan<br/>- claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
+        POL["Governance Policy YAML<br/>(policies/default_itsm_policy.yaml)<br/>- Rollback, change freeze, destructive API,<br/>  and multi-service rules"]
     end
 
-    %% ==========================================
     %% 2. TRIGGER & SCRIPT EXECUTION POINTS
-    %% ==========================================
     subgraph EXEC["2. Trigger & Execution Points (GitHub Actions / Local CLI)"]
         TRIG_PR{{"Trigger A: App / API Pull Request<br/>or Candidate Release"}}
         TRIG_REPO{{"Trigger B: Push / PR to<br/>gateflow-itsm Repo"}}
@@ -55,24 +55,20 @@ flowchart TD
         CLI["Script Execution #2:<br/>gateflow --policy policies/default_itsm_policy.yaml<br/>--input change.json"]
     end
 
-    %% ==========================================
     %% 3. GOVERNANCE EVALUATION ENGINE
-    %% ==========================================
     subgraph ENGINE["3. Core Evaluation Pipeline (src/gateflow/)"]
         POLICY_EVAL["engine.py: PolicyEngine<br/>Evaluates deterministic YAML rules<br/>(CHG-001 Rollback, CHG-002 Freeze,<br/>CHG-003 Destructive API, CHG-004 Multi-Service)"]
-        DRIFT_EVAL["drift.py: detect_change_drift()<br/>• DRIFT-001: claimed_low_risk + breaking diff<br/>• DRIFT-002: removed_fields quorum &amp; attestations<br/>• DRIFT-003: auth_scope_changed quorum<br/>• DRIFT-004: mutating method + claimed_low_risk"]
+        DRIFT_EVAL["drift.py: detect_change_drift()<br/>- DRIFT-001: claimed_low_risk + breaking diff<br/>- DRIFT-002: removed_fields quorum &amp; attestations<br/>- DRIFT-003: auth_scope_changed quorum<br/>- DRIFT-004: mutating method + claimed_low_risk"]
         GATE_DEC{{"Any BLOCK Rule<br/>Triggered?"}}
         ADV_DEC{{"Any ADVISORY Rule<br/>Triggered?"}}
         ADVISOR["advisor.py: RuleBasedSummaryAdvisor<br/>(or Live LLM Adapter)<br/>Generates bounded plain-English<br/>blast-radius &amp; risk briefing"]
     end
 
-    %% ==========================================
     %% 4. FINAL RESULTS & CI/CD OUTCOMES
-    %% ==========================================
     subgraph RESULTS["4. DecisionOutcome JSON &amp; Pipeline Results"]
-        RES_BLOCK["STATUS: BLOCKED<br/>• deterministic_block: true<br/>• llm_summary: null<br/>• CLI Exit Code: 1<br/>• Result: PR Merge / Prod Deploy Halted"]
-        RES_REVIEW["STATUS: REVIEW_REQUIRED<br/>• deterministic_block: false<br/>• advisory_flags: [...]<br/>• llm_summary: Populated Review Brief<br/>• CLI Exit Code: 0<br/>• Result: Routed to Human Approver"]
-        RES_APPROVE["STATUS: APPROVED<br/>• deterministic_block: false<br/>• advisory_flags: []<br/>• llm_summary: null<br/>• CLI Exit Code: 0<br/>• Result: Automated Pass to Next Stage"]
+        RES_BLOCK["STATUS: BLOCKED<br/>- deterministic_block: true<br/>- llm_summary: null<br/>- CLI Exit Code: 1<br/>- Result: PR Merge / Prod Deploy Halted"]
+        RES_REVIEW["STATUS: REVIEW_REQUIRED<br/>- deterministic_block: false<br/>- advisory_flags: [...]<br/>- llm_summary: Populated Review Brief<br/>- CLI Exit Code: 0<br/>- Result: Routed to Human Approver"]
+        RES_APPROVE["STATUS: APPROVED<br/>- deterministic_block: false<br/>- advisory_flags: []<br/>- llm_summary: null<br/>- CLI Exit Code: 0<br/>- Result: Automated Pass to Next Stage"]
     end
 
     %% Flow connections
@@ -101,3 +97,4 @@ flowchart TD
     ADVISOR --> RES_REVIEW
 
     ADV_DEC -- "No (0 ADVISORY)" --> RES_APPROVE
+```
