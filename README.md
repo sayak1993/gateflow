@@ -37,7 +37,7 @@ flowchart TD
     subgraph SOURCES["1. Input Data Sources"]
         GIT["Git Diff (git diff --name-only / -U0)<br/>- Changed file paths -> affected_services<br/>- Removed schema fields / DROP COLUMN -> removed_fields<br/>- Auth/IAM/RBAC path edits -> auth_scope_changed"]
         OAS["OpenAPI Spec (openapi.yaml)<br/>- Mutating endpoints (POST/PUT/PATCH)<br/>- Missing mandatory headers (e.g., Idempotency-Key)"]
-        ITSM["ITSM / PR / Kompass Metadata & Env Vars<br/>- change_id, title, environment, change_type<br/>- approvals_count, has_rollback_plan<br/>- claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
+        ITSM["ITSM / PR / Internal CM Tool Metadata & Env Vars<br/>- change_id, title, environment, change_type<br/>- approvals_count, has_rollback_plan<br/>- claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
         POL["Governance Policy YAML<br/>(policies/default_itsm_policy.yaml)<br/>- Rollback, change freeze, destructive API,<br/>  and multi-service rules"]
     end
 
