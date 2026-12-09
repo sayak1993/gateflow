@@ -1,0 +1,19 @@
+{
+  "change_id": "CHG-TEST-CLEAR",
+  "title": "Remove legacy order_total_cents field after consumer check",
+  "environment": "prod",
+  "change_type": "normal",
+  "api_method": "GET",
+  "api_endpoint": "/v2/orders/{id}",
+  "affected_services": ["order-service"],
+  "approvals_count": 2,
+  "has_rollback_plan": true,
+  "metadata": {
+    "claimed_low_risk": false,
+    "has_breaking_change": true,
+    "removed_fields": ["order_total_cents"],
+    "consumer_impact_assessed": true,
+    "api_version_bumped": true,
+    "api_owner_approved": true
+  }
+}

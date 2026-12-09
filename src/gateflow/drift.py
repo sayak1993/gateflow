@@ -25,18 +25,29 @@ def detect_change_drift(request: ChangeRequest) -> list[RuleResult]:
             )
         )
 
-    if isinstance(removed_fields, list) and len(removed_fields) > 0 and request.approvals_count < 2:
-        findings.append(
-            RuleResult(
-                rule_id="DRIFT-002-REMOVED-FIELDS-QUORUM",
-                severity="BLOCK",
-                triggered=True,
-                reason=(
-                    f"Removed API/schema field(s) {removed_fields} require at least "
-                    f"2 approvals; found {request.approvals_count}."
-                ),
+    if isinstance(removed_fields, list) and len(removed_fields) > 0:
+        missing_requirements: list[str] = []
+        if request.approvals_count < 2:
+            missing_requirements.append(f"min 2 approvals (found {request.approvals_count})")
+        if not bool(request.metadata.get("consumer_impact_assessed", False)):
+            missing_requirements.append("consumer_impact_assessed=true")
+        if not bool(request.metadata.get("api_version_bumped", False)):
+            missing_requirements.append("api_version_bumped=true")
+        if not bool(request.metadata.get("api_owner_approved", False)):
+            missing_requirements.append("api_owner_approved=true")
+
+        if missing_requirements:
+            findings.append(
+                RuleResult(
+                    rule_id="DRIFT-002-REMOVED-FIELDS-QUORUM",
+                    severity="BLOCK",
+                    triggered=True,
+                    reason=(
+                        f"Removed API/schema field(s) {removed_fields} require additional "
+                        f"governance parameters: {', '.join(missing_requirements)}."
+                    ),
+                )
             )
-        )
 
     if auth_scope_changed and request.approvals_count < 2:
         findings.append(
