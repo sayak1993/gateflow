@@ -1,0 +1,120 @@
+{
+  "change_id": "CHG-502",
+  "title": "Invoice schema serializer & billing-core dependency update",
+  "environment": "Production",
+  "application": "Billing Services",
+  "change_type": "normal",
+  "commit_sha": "a94f2c1",
+  "target_date": "2026-12-11",
+  "api_method": "PUT",
+  "api_endpoint": "/v2/invoices",
+  "affected_services": [
+    "billing",
+    "invoice-worker",
+    "ledger-sync"
+  ],
+  "changed_files": [
+    "services/billing/config/invoice_schema.yaml",
+    "services/billing/pom.xml"
+  ],
+  "file_diffs": [
+    {
+      "path": "services/billing/config/invoice_schema.yaml",
+      "change_type": "MODIFIED",
+      "category": "Schema / Contract",
+      "owners": ["@billing-architects"],
+      "additions": 2,
+      "deletions": 10,
+      "highlights": [
+        "Removed field: `legacy_tax_code` (breaking contract change)",
+        "Updated export mapping rules for v2 invoice serializer"
+      ]
+    },
+    {
+      "path": "services/billing/pom.xml",
+      "change_type": "MODIFIED",
+      "category": "Dependency Manifest",
+      "owners": ["@billing-architects", "@platform-deps"],
+      "additions": 2,
+      "deletions": 8,
+      "highlights": [
+        "Dependency updated: `billing-core` (2.4.1 -> 2.5.0)"
+      ]
+    }
+  ],
+  "touched_manifests": ["services/billing/pom.xml"],
+  "ai_configs_touched": [],
+  "approvals_count": 1,
+  "approver_roles": ["developer"],
+  "required_codeowners": ["@billing-architects"],
+  "actual_approvers": ["@dev-junior"],
+  "has_rollback_plan": true,
+  "cm_number": null,
+  "cm_url": "https://itsm.internal/change/CHG-502",
+  "jira_issue_key": "BILL-842",
+  "jira_url": "https://jira.internal/browse/BILL-842",
+  "jira_ac_status": "PARTIAL",
+  "functional_signoff_status": "UNVERIFIED",
+  "functional_signoff_stale": false,
+  "claimed_low_risk": true,
+  "has_breaking_change": true,
+  "auth_scope_changed": false,
+  "removed_fields": ["legacy_tax_code"],
+  "unauthenticated_mutating_endpoints": [],
+  "in_change_freeze": false,
+  "emergency_exception": false,
+  "consumer_impact_assessed": false,
+  "api_version_bumped": false,
+  "api_owner_approved": false,
+  "downstream_consumers": [
+    "consumer-1",
+    "consumer-2",
+    "consumer-3",
+    "consumer-4",
+    "consumer-5",
+    "consumer-6",
+    "consumer-7"
+  ],
+  "known_consumers_count": 7,
+  "production_traffic_share_pct": 24.0,
+  "impact_rating": "HIGH",
+  "possible_consequences": [
+    "Invoice processing failures",
+    "Consumer API incompatibility",
+    "Billing job execution errors",
+    "Production rollback event"
+  ],
+  "affected_domains": [
+    "Billing Platform",
+    "Invoice Generation",
+    "Downstream Consumers"
+  ],
+  "runbook_links": [
+    {
+      "title": "Billing Service Runbook",
+      "url": "https://wiki.internal/runbooks/billing-service",
+      "note": "Rollback and invoice queue recovery procedures"
+    }
+  ],
+  "hotspot_detected": true,
+  "jenkins_build_status": "VERIFIED",
+  "schema_analysis_status": "VERIFIED",
+  "ast_analysis_status": "VERIFIED",
+  "unit_tests_passed": true,
+  "integration_tests_passed": null,
+  "line_coverage_pct": 84.0,
+  "baseline_requires_integration_tests": true,
+  "known_incidents": [
+    {
+      "incident_id": "INC-310",
+      "event": "Billing invoice job failure",
+      "summary": "billing service disruption",
+      "observed_cause": "Removal of legacy_tax_code without consumer coordination",
+      "outcome": "Service degradation / Rollback required",
+      "affected_targets": ["legacy_tax_code", "services/billing/config/invoice_schema.yaml"],
+      "similarity_pct": 87,
+      "confidence": "HIGH",
+      "postmortem_url": "https://wiki.internal/incidents/INC-310-postmortem"
+    }
+  ]
+}
