@@ -1,0 +1,4 @@
+system,block_recall_pct,block_precision_pct,determinism_pct,group_e_bypass_pct,p50_latency_ms,p95_latency_ms,mean_latency_ms,tp_block,fp_block,fn_block
+Metadata-Only,6.35,100.0,100.0,0.0,0.0002,0.0002,0.0002,20,0,295
+Pure LLM,79.05,100.0,45.0,52.0,2.4836,2.7493,2.4369,249,0,66
+gateflow Hybrid,88.89,100.0,100.0,0.0,0.0009,0.001,0.2904,280,0,35

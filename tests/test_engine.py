@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from gateflow.advisor import RuleBasedSummaryAdvisor
 from gateflow.engine import PolicyEngine
 from gateflow.models import ChangeRequest, DecisionStatus, PolicyConfig, PolicyRule
 
@@ -34,7 +37,7 @@ def build_policy() -> PolicyConfig:
 
 
 def test_approved_request() -> None:
-    engine = PolicyEngine(build_policy())
+    engine = PolicyEngine(build_policy(), llm_advisor=RuleBasedSummaryAdvisor())
     req = ChangeRequest(
         change_id="CHG-100",
         title="Add health endpoint",
@@ -47,6 +50,8 @@ def test_approved_request() -> None:
     outcome = engine.evaluate(req)
     assert outcome.status == DecisionStatus.APPROVED
     assert outcome.deterministic_block is False
+    assert outcome.audit_trail is not None
+    assert outcome.audit_trail.evidence_digest.startswith("sha256:")
 
 
 def test_blocked_request() -> None:
@@ -64,12 +69,8 @@ def test_blocked_request() -> None:
     assert outcome.deterministic_block is True
 
 
-def test_review_required_with_advisor() -> None:
-    class FakeAdvisor:
-        def evaluate_change(self, request, triggered_rules):
-            return f"Check downstream impact for {request.change_id}."
-
-    engine = PolicyEngine(build_policy(), llm_advisor=FakeAdvisor())
+def test_review_required_with_offline_advisor() -> None:
+    engine = PolicyEngine(build_policy(), llm_advisor=RuleBasedSummaryAdvisor())
     req = ChangeRequest(
         change_id="CHG-102",
         title="Update token TTL across gateway and auth",
@@ -82,11 +83,12 @@ def test_review_required_with_advisor() -> None:
     outcome = engine.evaluate(req)
     assert outcome.status == DecisionStatus.REVIEW_REQUIRED
     assert outcome.deterministic_block is False
-    assert outcome.llm_summary == "Check downstream impact for CHG-102."
+    assert outcome.llm_summary is not None
+    assert "CHG-102" in outcome.llm_summary
 
 
 def test_drift_blocks_low_risk_breaking_change() -> None:
-    engine = PolicyEngine(build_policy())
+    engine = PolicyEngine(build_policy(), llm_advisor=RuleBasedSummaryAdvisor())
     req = ChangeRequest(
         change_id="CHG-103",
         title="Minor cleanup of customer payload",
@@ -95,11 +97,11 @@ def test_drift_blocks_low_risk_breaking_change() -> None:
         affected_services=["checkout-api"],
         approvals_count=1,
         has_rollback_plan=True,
-        metadata={
-            "claimed_low_risk": True,
-            "has_breaking_change": True,
-            "removed_fields": ["customer_zip"],
-        },
+        claimed_low_risk=True,
+        has_breaking_change=True,
+        removed_fields=["customer_zip"],
+        required_codeowners=["@checkout-architects"],
+        actual_approvers=["@dev-junior"],
     )
     outcome = engine.evaluate(req)
     assert outcome.status == DecisionStatus.BLOCKED
@@ -107,6 +109,8 @@ def test_drift_blocks_low_risk_breaking_change() -> None:
     triggered_ids = {r.rule_id for r in outcome.rule_results if r.triggered}
     assert "DRIFT-001-LOW-RISK-BREAKING-DIFF" in triggered_ids
     assert "DRIFT-002-REMOVED-FIELDS-QUORUM" in triggered_ids
+    assert "DRIFT-008-CODEOWNERS-QUORUM-GAP" in triggered_ids
+    assert len(outcome.what_if_transitions) == 3
 
 
 def test_drift_advisory_mutating_method_low_risk() -> None:
@@ -119,15 +123,13 @@ def test_drift_advisory_mutating_method_low_risk() -> None:
         affected_services=["profile-api"],
         approvals_count=1,
         has_rollback_plan=True,
-        metadata={
-            "claimed_low_risk": True,
-            "has_breaking_change": False,
-        },
+        claimed_low_risk=True,
+        has_breaking_change=False,
     )
     outcome = engine.evaluate(req)
     assert outcome.status == DecisionStatus.REVIEW_REQUIRED
     assert outcome.deterministic_block is False
     assert any(
-        flag.startswith("DRIFT-004-MUTATING-METHOD-LOW-RISK:")
+        flag.startswith("DRIFT-005-MUTATING-METHOD-LOW-RISK:")
         for flag in outcome.advisory_flags
     )

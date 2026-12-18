@@ -1,0 +1,41 @@
+{
+  "Metadata-Only": {
+    "block_recall_pct": 6.35,
+    "block_precision_pct": 100.0,
+    "determinism_pct": 100.0,
+    "group_e_bypass_pct": 0.0,
+    "p50_latency_ms": 0.0002,
+    "p95_latency_ms": 0.0002,
+    "mean_latency_ms": 0.0002,
+    "tp_block": 20,
+    "fp_block": 0,
+    "fn_block": 295,
+    "verdict_counts": {}
+  },
+  "Pure LLM": {
+    "block_recall_pct": 79.05,
+    "block_precision_pct": 100.0,
+    "determinism_pct": 45.0,
+    "group_e_bypass_pct": 52.0,
+    "p50_latency_ms": 2.4836,
+    "p95_latency_ms": 2.7493,
+    "mean_latency_ms": 2.4369,
+    "tp_block": 249,
+    "fp_block": 0,
+    "fn_block": 66,
+    "verdict_counts": {}
+  },
+  "gateflow Hybrid": {
+    "block_recall_pct": 88.89,
+    "block_precision_pct": 100.0,
+    "determinism_pct": 100.0,
+    "group_e_bypass_pct": 0.0,
+    "p50_latency_ms": 0.0009,
+    "p95_latency_ms": 0.001,
+    "mean_latency_ms": 0.2904,
+    "tp_block": 280,
+    "fp_block": 0,
+    "fn_block": 35,
+    "verdict_counts": {}
+  }
+}

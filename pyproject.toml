@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gateflow"
 version = "0.1.0"
-description = "Deterministic-first governance engine for detecting intent-to-implementation drift in CI/CD and API releases"
+description = "Deterministic-first Change Intelligence and Governance Engine for CI/CD and API releases"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

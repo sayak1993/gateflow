@@ -10,3 +10,6 @@ build/
 .venv/
 venv/
 .env
+change.json
+sample.diff
+sample_meta.json

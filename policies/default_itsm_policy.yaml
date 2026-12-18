@@ -1,6 +1,36 @@
 policy_version: "0.1.0"
 policy_name: "enterprise-itsm-api-baseline"
 
+thresholds:
+  hold_score: 70
+  conditions_score: 35
+
+weights:
+  breaking_change: 40
+  governance_gap: 25
+  codeowners_gap: 15
+  incident_similarity: 10
+  hotspot: 5
+  freeze_window_violation: 25
+  unauthenticated_mutating_endpoint: 30
+  missing_rollback_plan: 20
+
+freeze_windows:
+  - name: "Open Enrollment Change Freeze 2026"
+    start_date: "2026-10-01"
+    end_date: "2026-11-01"
+  - name: "Year-End Change Freeze 2026-2027"
+    start_date: "2026-12-15"
+    end_date: "2027-01-05"
+
+reference_links:
+  - title: "PR Merge & CODEOWNERS Policy"
+    url: "https://wiki.internal/engineering/pr-merge-policy"
+  - title: "API Breaking Change Guidelines"
+    url: "https://wiki.internal/api/breaking-change-guidelines"
+  - title: "Enterprise Change Freeze Calendar"
+    url: "https://wiki.internal/itsm/change-freeze-calendar"
+
 rules:
   - id: "CHG-001-ROLLBACK-REQUIRED"
     description: "Production changes must include a tested rollback plan."
@@ -14,6 +44,7 @@ rules:
     environments: ["prod", "production"]
     blocked_change_types: ["normal", "standard"]
     freeze_active: true
+    allow_emergency_bypass: true
 
   - id: "CHG-003-DESTRUCTIVE-API-APPROVAL"
     description: "Mutating production API changes require minimum approval count."
