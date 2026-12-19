@@ -2,20 +2,20 @@
 
 Deterministic-first release and API governance engine that detects **intent-to-implementation drift** across CI/CD pipelines, pull requests, and engineering specifications.
 
-`gateflow` reconciles what teams *declare* (PR descriptions, risk attestations, and planned Jira, Confluence, or release-note artifacts) against what actually *changed* (`git diff`, OpenAPI schemas, auth/IAM paths, and impacted services) before code merges or deploys.
+`gateflow` reconciles what teams *declare* (PR descriptions, risk attestations, and planned Jira, Confluence, or release-note artifacts) against what actually *changed* (`git diff`, OpenAPI schemas, auth/IAM paths, `CODEOWNERS`, and impacted services) before code merges or deploys.
 
 ## Key Capabilities
 
-1. **Deterministic Policy Evaluation (`src/gateflow/engine.py`):** Evaluates hard compliance rules (`BLOCK`)—such as rollback plan readiness, change-freeze windows, and minimum approval quorums—before any advisory step runs. Deterministic blocks exit with code `1` and cannot be overridden by advisory logic or an LLM.
-2. **Cross-Artifact Drift Detection (`src/gateflow/drift.py`):** Identifies contradictions (`DRIFT-001` through `DRIFT-004`) between declared change intent (`claimed_low_risk`, `api_version_bumped`, `consumer_impact_assessed`) and observed code reality (`has_breaking_change`, `removed_fields`, `auth_scope_changed`, mutating endpoint exposure).
-3. **Bounded Advisory Layer (`LLMAdvisor` / `src/gateflow/advisor.py`):** Generates structured, plain-English review briefings exclusively for non-blocking `REVIEW_REQUIRED` (`ADVISORY`) outcomes so authors and reviewers can resolve ambiguities quickly without risking hallucinated approvals.
+1. **Deterministic Policy Evaluation (`src/gateflow/engine.py`):** Evaluates hard compliance rules (`BLOCK`) and advisory checks (`ADVISORY`)—such as rollback plan readiness, change-freeze windows, destructive API approvals, and multi-service impact—before any narrative step runs. By default, `gateflow` runs in **non-blocking advisory mode (exit code `0`)**; passing `--enforce` enables pipeline blocking (exit code `1`) on `BLOCKED` verdicts.
+2. **Cross-Artifact Drift Detection (`src/gateflow/drift.py`):** Identifies contradictions and governance gaps (`DRIFT-001` through `DRIFT-008`) between declared change intent (`claimed_low_risk`, `api_version_bumped`, `consumer_impact_assessed`) and observed reality (`has_breaking_change`, `removed_fields`, `auth_scope_changed`, mutating endpoint exposure, freeze windows, integration test gaps, stale QA sign-off, and `CODEOWNERS` quorum gaps).
+3. **Offline Deterministic Summary & Risk Intelligence (`src/gateflow/advisor.py`):** `RuleBasedSummaryAdvisor` always populates a grounded executive summary directly from verified deterministic outputs (removed fields, triggered drift flags, matched historical incidents, and final verdict) without fabricating low-risk claims or unverified incident history.
 
 ## Architecture Overview
 
 ```text
   Declared Intent                        Observed Reality
-  (PR Metadata, Jira,                    (git diff, OpenAPI,
-   Confluence, Release Notes)             Auth/IAM Paths, Services)
+  (PR Metadata, Jira,                    (git diff, OpenAPI, CODEOWNERS,
+   Confluence, Release Notes)             Auth/IAM Paths, Incidents)
              │                                      │
              └──────────────┬───────────────────────┘
                             ▼
@@ -29,16 +29,17 @@ Deterministic-first release and API governance engine that detects **intent-to-i
              │  Engine (engine.py/drift.py) │
              └──────────────┬───────────────┘
                             │
+                            ▼
+             ┌──────────────────────────────┐
+             │  Grounded Executive Summary  │
+             │  & What-Ifs (advisor.py)     │
+             └──────────────┬───────────────┘
+                            │
             ┌───────────────┼───────────────┐
             ▼               ▼               ▼
        [APPROVED]   [REVIEW_REQUIRED]   [BLOCKED]
-        (Exit 0)        (Exit 0)         (Exit 1)
-                            │
-                            ▼
-             ┌──────────────────────────────┐
-             │  Bounded LLM Advisory Layer  │
-             │  (advisor.py — Non-Blocking) │
-             └──────────────────────────────┘
+        (Exit 0)        (Exit 0)      (Exit 0 default /
+                                       Exit 1 --enforce)
 ```
 
 ## Quickstart (PowerShell)
@@ -49,30 +50,58 @@ python -m venv .venv
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 pytest -v
-gateflow --policy policies\default_itsm_policy.yaml --input samples\change.json
+python -m gateflow.cli --policy policies\default_itsm_policy.yaml --input samples\chg_502.json --format text
 ```
 
 ## CLI & Pipeline Usage
 
-Generate a structured change payload from a Git commit range and evaluate it against a YAML policy:
+Generate a structured change payload from a Git diff and metadata file, then evaluate it against a YAML policy:
 
 ```powershell
-python scripts\build_change_json.py --base origin/main --head HEAD --output change.json
-gateflow --policy policies\default_itsm_policy.yaml --input change.json
+python scripts\build_change_json.py --diff-file sample.diff --metadata-file sample_meta.json --output change.json
+
+# Default non-blocking advisory report (exit code 0)
+python -m gateflow.cli --policy policies\default_itsm_policy.yaml --input change.json --format text
+
+# Enforced CI/CD gate (exit code 1 on BLOCKED verdict)
+python -m gateflow.cli --policy policies\default_itsm_policy.yaml --input change.json --enforce
 ```
 
 ### Exit Codes & Verdicts
 
-| Verdict | Exit Code | Pipeline Behavior |
+| Verdict | Default (Advisory) | With `--enforce` | Pipeline Behavior |
+| :--- | :---: | :---: | :--- |
+| `APPROVED` | `0` | `0` | All policy rules and drift invariants pass; merge or deployment proceeds. |
+| `REVIEW_REQUIRED` | `0` | `0` | Non-blocking advisory flags triggered; executive summary highlights items for reviewer verification. |
+| `BLOCKED` | `0` | `1` | Hard policy or drift violation detected; recommends hold in advisory mode or halts pipeline under `--enforce`. |
+
+## Drift Rules (`DRIFT-001` – `DRIFT-008`)
+
+| Rule ID | Severity | Condition |
 | :--- | :---: | :--- |
-| `APPROVED` | `0` | All policy rules and drift invariants pass; merge or deployment proceeds. |
-| `REVIEW_REQUIRED` | `0` | Non-blocking advisory flags triggered; `LLMAdvisor` attaches a structured review summary. |
-| `BLOCKED` | `1` | Hard policy or risk-claim drift violation detected; halts PR merge or deployment. |
+| `DRIFT-001-LOW-RISK-BREAKING-DIFF` | `BLOCK` | `claimed_low_risk=true` with breaking contract/removed fields. |
+| `DRIFT-002-REMOVED-FIELDS-QUORUM` | `BLOCK` | Removed fields lack required approvals, consumer impact assessment, API version bump, or API owner sign-off. |
+| `DRIFT-003-AUTH-IAM-DRIFT` | `BLOCK` | `auth_scope_changed=true` with `< 2` approvals or `claimed_low_risk=true`. |
+| `DRIFT-004-PROD-GUARDRAIL` | `BLOCK` | Production change during an active freeze window (without emergency exception) or with unauthenticated mutating endpoints. |
+| `DRIFT-005-MUTATING-METHOD-LOW-RISK` | `ADVISORY` | Mutating HTTP method (`DELETE`/`PUT`/`PATCH`) marked low-risk without detected breaking diff. |
+| `DRIFT-006-INTEGRATION-TEST-GAP` | `ADVISORY` | Integration test suite failed or is missing against baseline expectations. |
+| `DRIFT-007-STALE-QA-SIGNOFF` | `ADVISORY` | Functional/QA sign-off predates recent changes (`functional_signoff_stale=true`). |
+| `DRIFT-008-CODEOWNERS-QUORUM-GAP` | `ADVISORY` | Required `CODEOWNERS` have not approved the change. |
+
+## Evaluation & Benchmarks (`v0.1.0`)
+
+The repository includes a 100-scenario offline evaluation harness under `benchmarks/` (`dataset_100.json`, `run_benchmark.py`, and frozen baseline outputs `results_v0.1.0.json` / `results_v0.1.0.csv`), plus `scripts/inspect_fn_cases.py` for false-negative analysis:
+
+```powershell
+python .\scripts\inspect_fn_cases.py --details
+```
+
+> **Known `v0.1.0` Policy-Coverage Gap:** Scenarios `GF-057`, `GF-061`, `GF-063`, `GF-067`, `GF-069`, `GF-073`, and `GF-075` (`C_AUTH_IAM_DRIFT`) have `auth_scope_changed=true` in `prod` with `approvals_count=2` and `claimed_low_risk=false`, so they bypass `DRIFT-003` (`7 × 5 = 35` trial false negatives). This is tracked for dedicated IAM/security approver checks in `v0.2.0`.
 
 ## Roadmap
 
-- **v0.1.0 (Current):** Git diff signal extraction, metadata reconciliation, YAML policy engine, drift taxonomy (`DRIFT-001`–`DRIFT-004`), and bounded LLM advisory summaries.
-- **v0.2.0:** Pluggable intent connectors for **Jira** issues/acceptance criteria and **Release Notes / PR markdown** parsing with union-based multi-service impact merging.
+- **v0.1.0 (Current — Tagged):** Git diff signal extraction, metadata reconciliation, YAML policy engine, drift taxonomy (`DRIFT-001`–`DRIFT-008`), additive risk scoring, counterfactual what-if transitions, grounded offline executive summaries, and 100-scenario benchmark baseline.
+- **v0.2.0:** Automated signal collectors (`collector.py`), dedicated `prod` Auth/IAM approver enforcement, and pluggable intent connectors for **Jira** issues/acceptance criteria and **Release Notes / PR markdown**.
 - **v0.3.0:** **Confluence** Architecture Decision Record (ADR) and design-spec reconciliation against OpenAPI and code diffs.
 
 ## Author & Attribution
@@ -86,50 +115,48 @@ gateflow --policy policies\default_itsm_policy.yaml --input change.json
 
 MIT
 
-
 ## Flowchart
 
 ```mermaid
 flowchart TD
     %% 1. DATA SOURCES
     subgraph SOURCES["1. Input Data Sources"]
-        GIT["Git Diff (git diff --name-only / -U0)<br/>- Changed file paths -> affected_services<br/>- Removed schema fields / DROP COLUMN -> removed_fields<br/>- Auth/IAM/RBAC path edits -> auth_scope_changed"]
-        OAS["OpenAPI Spec (openapi.yaml)<br/>- Mutating endpoints (POST/PUT/PATCH)<br/>- Missing mandatory headers (e.g., Idempotency-Key)"]
-        ITSM["ITSM / PR / Internal CM Tool Metadata & Env Vars<br/>- change_id, title, environment, change_type<br/>- approvals_count, has_rollback_plan<br/>- claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
-        POL["Governance Policy YAML<br/>(policies/default_itsm_policy.yaml)<br/>- Rollback, change freeze, destructive API,<br/>  and multi-service rules"]
+        GIT["Git Diff<br/>- Changed file paths -> affected_services<br/>- Removed schema fields -> removed_fields<br/>- Auth/IAM/RBAC path edits -> auth_scope_changed"]
+        OAS["OpenAPI / Schema Files<br/>- Mutating endpoints (POST/PUT/PATCH/DELETE)<br/>- Breaking contract changes"]
+        ITSM["ITSM / PR / Metadata & Env Vars<br/>- change_id, title, environment, change_type<br/>- approvals_count, actual_approvers, required_codeowners<br/>- claimed_low_risk, consumer_impact_assessed,<br/>  api_version_bumped, api_owner_approved"]
+        POL["Governance Policy YAML<br/>(policies/default_itsm_policy.yaml)<br/>- Rollback, change freeze, destructive API,<br/>  multi-service rules & risk weights"]
     end
 
     %% 2. TRIGGER & SCRIPT EXECUTION POINTS
     subgraph EXEC["2. Trigger & Execution Points (GitHub Actions / Local CLI)"]
         TRIG_PR{{"Trigger A: App / API Pull Request<br/>or Candidate Release"}}
-        TRIG_REPO{{"Trigger B: Push / PR to<br/>gateflow-itsm Repo"}}
+        TRIG_REPO{{"Trigger B: Push / PR to<br/>gateflow Repo"}}
 
-        PYTEST["pytest -v<br/>(tests/test_engine.py)<br/>Verifies engine, drift, advisor,<br/>and builder script sanity"]
+        PYTEST["pytest -v<br/>(tests/test_engine.py, test_mvp1_pipeline.py)"]
 
-        BUILDER["Script Execution #1:<br/>python scripts/build_change_json.py<br/>--base &lt;base&gt; --head &lt;head&gt; --output change.json"]
+        BUILDER["Script Execution #1:<br/>python scripts/build_change_json.py<br/>--diff-file / --metadata-file --output change.json"]
 
         ARTIFACT[("Single Source of Truth:<br/>change.json<br/>(Validated ChangeRequest Payload)")]
 
-        CLI["Script Execution #2:<br/>gateflow --policy policies/default_itsm_policy.yaml<br/>--input change.json"]
+        CLI["Script Execution #2:<br/>python -m gateflow.cli --policy ... --input change.json<br/>(optional: --enforce)"]
     end
 
     %% 3. GOVERNANCE EVALUATION ENGINE
     subgraph ENGINE["3. Core Evaluation Pipeline (src/gateflow/)"]
-        POLICY_EVAL["engine.py: PolicyEngine<br/>Evaluates deterministic YAML rules<br/>(CHG-001 Rollback, CHG-002 Freeze,<br/>CHG-003 Destructive API, CHG-004 Multi-Service)"]
-        DRIFT_EVAL["drift.py: detect_change_drift()<br/>- DRIFT-001: claimed_low_risk + breaking diff<br/>- DRIFT-002: removed_fields quorum &amp; attestations<br/>- DRIFT-003: auth_scope_changed quorum<br/>- DRIFT-004: mutating method + claimed_low_risk"]
+        POLICY_EVAL["engine.py: PolicyEngine<br/>Evaluates YAML rules & orchestrates<br/>risk scoring + incident matching"]
+        DRIFT_EVAL["drift.py: detect_change_drift()<br/>DRIFT-001 through DRIFT-008<br/>+ What-If counterfactual transitions"]
         GATE_DEC{{"Any BLOCK Rule<br/>Triggered?"}}
         ADV_DEC{{"Any ADVISORY Rule<br/>Triggered?"}}
-        ADVISOR["advisor.py: RuleBasedSummaryAdvisor<br/>(or Live LLM Adapter)<br/>Generates bounded plain-English<br/>blast-radius &amp; risk briefing"]
+        SUMMARY["advisor.py: RuleBasedSummaryAdvisor<br/>Builds grounded Executive Summary<br/>from verified deterministic outputs"]
     end
 
     %% 4. FINAL RESULTS & CI/CD OUTCOMES
-    subgraph RESULTS["4. DecisionOutcome JSON &amp; Pipeline Results"]
-        RES_BLOCK["STATUS: BLOCKED<br/>- deterministic_block: true<br/>- llm_summary: null<br/>- CLI Exit Code: 1<br/>- Result: PR Merge / Prod Deploy Halted"]
-        RES_REVIEW["STATUS: REVIEW_REQUIRED<br/>- deterministic_block: false<br/>- advisory_flags: [...]<br/>- llm_summary: Populated Review Brief<br/>- CLI Exit Code: 0<br/>- Result: Routed to Human Approver"]
-        RES_APPROVE["STATUS: APPROVED<br/>- deterministic_block: false<br/>- advisory_flags: []<br/>- llm_summary: null<br/>- CLI Exit Code: 0<br/>- Result: Automated Pass to Next Stage"]
+    subgraph RESULTS["4. DecisionOutcome & Pipeline Results"]
+        RES_BLOCK["VERDICT: BLOCKED<br/>- deterministic_block: true<br/>- Exit Code: 0 (advisory) / 1 (--enforce)"]
+        RES_REVIEW["VERDICT: REVIEW_REQUIRED<br/>- deterministic_block: false<br/>- advisory_flags: [...]<br/>- Exit Code: 0"]
+        RES_APPROVE["VERDICT: APPROVED<br/>- deterministic_block: false<br/>- advisory_flags: []<br/>- Exit Code: 0"]
     end
 
-    %% Flow connections
     TRIG_REPO --> PYTEST
     TRIG_PR --> PYTEST
     TRIG_PR --> BUILDER
@@ -151,8 +178,10 @@ flowchart TD
     GATE_DEC -- "Yes (1+ BLOCK)" --> RES_BLOCK
     GATE_DEC -- "No (0 BLOCK)" --> ADV_DEC
 
-    ADV_DEC -- "Yes (1+ ADVISORY)" --> ADVISOR
-    ADVISOR --> RES_REVIEW
-
+    ADV_DEC -- "Yes (1+ ADVISORY)" --> RES_REVIEW
     ADV_DEC -- "No (0 ADVISORY)" --> RES_APPROVE
+
+    RES_BLOCK --> SUMMARY
+    RES_REVIEW --> SUMMARY
+    RES_APPROVE --> SUMMARY
 ```
